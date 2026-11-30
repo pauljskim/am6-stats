@@ -968,27 +968,35 @@ const NAV = /*__NAV__*/null;
         </div>`;
       }).join('')}</div></div>` : '';
 
-    const mHtml = rc.monthly.length ? `<div class="block"><div class="head-row"><h2>월별 추이</h2><span class="hint">경기 수 · 평균 참석 인원</span></div>
+    const mHtml = rc.monthly.length ? `<div class="block"><div class="head-row"><h2>월별 추이</h2><span class="hint">경기 수 · 평균 참석 인원 · 종목별 득점</span></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th class="l">월</th><th>경기</th><th class="l">평균 참석</th><th>총 득점</th></tr></thead>
+        <thead><tr><th class="l">월</th><th>경기</th><th class="l">평균 참석</th><th>필드 득점</th><th>풋살 득점</th></tr></thead>
         <tbody>${rc.monthly.map(m => `<tr>
           <td class="l"><b>${esc(m.label)}</b></td>
           <td class="num">${m.games}</td>
           <td class="l num"><span class="mbar" style="width:${Math.round(m.avg_att / maxM * 110)}px"></span>${m.avg_att.toFixed(1)}명</td>
-          <td class="num">${m.goals}</td>
+          <td class="num">${zero(m.field_goals)}</td>
+          <td class="num">${zero(m.futsal_goals)}</td>
         </tr>`).join('')}</tbody>
       </table></div></div>` : '';
 
-    const vHtml = rc.venues.length ? `<div class="block"><div class="head-row"><h2>구장별 기록</h2><span class="hint">${rc.venues.length}개 구장</span></div>
-      <div class="tbl-wrap"><table>
-        <thead><tr><th class="l">구장</th><th>경기</th><th>평균 참석</th><th>평균 득점</th></tr></thead>
-        <tbody>${rc.venues.map(v => `<tr>
-          <td class="l"><b>${esc(v.venue)}</b></td>
-          <td class="num">${v.games}</td>
-          <td class="num">${v.avg_att.toFixed(1)}명</td>
-          <td class="num">${v.avg_goals.toFixed(1)}골</td>
-        </tr>`).join('')}</tbody>
-      </table></div></div>` : '';
+    const vCard = (title, list) => {
+      const gSum = list.reduce((a, v) => a + v.games, 0);
+      return `<div class="lb"><div class="lb-h"><h3>${title}</h3><span>${list.length}곳 · ${gSum}경기</span></div>
+        ${list.length ? `<div class="tbl-wrap" style="border:0;border-radius:0"><table>
+          <thead><tr><th class="l">구장</th><th>경기</th><th>평균 참석</th><th>평균 득점</th></tr></thead>
+          <tbody>${list.map(v => `<tr>
+            <td class="l"><b>${esc(v.venue)}</b></td>
+            <td class="num">${v.games}</td>
+            <td class="num">${v.avg_att.toFixed(1)}명</td>
+            <td class="num">${v.avg_goals.toFixed(1)}골</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : '<div class="empty" style="margin:0 12px 12px">기록 없음</div>'}</div>`;
+    };
+    const vField = rc.venues.filter(v => v.kind === 'field');
+    const vFutsal = rc.venues.filter(v => v.kind === 'futsal');
+    const vHtml = rc.venues.length ? `<div class="block"><div class="head-row"><h2>구장별 기록</h2><span class="hint">필드 ${vField.length}곳 · 풋살 ${vFutsal.length}곳</span></div>
+      <div class="boards">${vCard('필드 구장', vField)}${vCard('풋살 구장', vFutsal)}</div></div>` : '';
 
     const fHigh = (rc.records && rc.records.futsal_high) || [];
     const fldHigh = (rc.records && rc.records.field_high) || [];
@@ -1011,7 +1019,7 @@ const NAV = /*__NAV__*/null;
       ${recapBoard('경기당 평균 포인트', '정회원 15경기+ · pt/경기', rc.ppg, r => `${r[2].toFixed(1)}`, r => `${r[3]}pt/${r[4]}경기`)}
       ${recapBoard('필드 승률', '회원 10경기+ · %', rc.win_rate, r => `${r[2].toFixed(1)}<small>%</small>`, r => `${r[3]}승/${r[4]}경기`)}
       ${recapBoard('심판 봉사', '주심+부심 쿼터', rc.referees, r => `${r[2]}<small>Q</small>`, r => `주${r[3]}·부${r[4]}`)}
-      ${recapBoard('골키퍼(GK) 활약', 'GK 쿼터 · 무실점', rc.gk, r => `${r[2]}<small>Q</small>`, r => `${r[3]}무실점`)}
+      ${recapBoard('골키퍼(GK) 활약', 'GK 쿼터 · 무실점(쿼터당)', rc.gk, r => `${r[2]}<small>Q</small>`, r => `${r[3]}무실점 · ${(r[3] / r[2]).toFixed(2)}/Q`)}
       ${recapBoard('시즌 최장 연속 출석', '연속 경기', rc.max_streak, r => `${r[2]}<small>연속</small>`)}
     </div></div>`;
 

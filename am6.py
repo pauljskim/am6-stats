@@ -474,16 +474,20 @@ def season_recap(rows, config, stats, games, members):
     by_month = collections.OrderedDict()
     for g in games:
         m = g['date'][:7]
-        bm = by_month.setdefault(m, {'month': m, 'games': 0, 'att': 0, 'goals': 0})
+        bm = by_month.setdefault(m, {'month': m, 'games': 0, 'att': 0, 'field_goals': 0, 'futsal_goals': 0})
         bm['games'] += 1
         bm['att'] += len(g['attendees'])
-        bm['goals'] += g['total_goals']
+        if g['type'] == FUTSAL:
+            bm['futsal_goals'] += g['total_goals']
+        else:
+            bm['field_goals'] += g['total_goals']
     monthly = [{
         'month': m,
         'label': '%s.%s' % (m[2:4], m[5:7]),
         'games': v['games'],
         'avg_att': round(v['att'] / v['games'], 1) if v['games'] else 0,
-        'goals': v['goals'],
+        'field_goals': v['field_goals'],
+        'futsal_goals': v['futsal_goals'],
     } for m, v in by_month.items()]
 
     q_goals = collections.Counter()
@@ -506,16 +510,18 @@ def season_recap(rows, config, stats, games, members):
     for g in games:
         if not g['venue']:
             continue
-        bv = by_venue[g['venue']]
+        kind = 'futsal' if g['type'] == FUTSAL else 'field'
+        bv = by_venue[(g['venue'], kind)]
         bv['games'] += 1
         bv['att'] += len(g['attendees'])
         bv['goals'] += g['total_goals']
     venues = sorted([{
         'venue': vn,
+        'kind': kind,
         'games': v['games'],
         'avg_att': round(v['att'] / v['games'], 1),
         'avg_goals': round(v['goals'] / v['games'], 1),
-    } for vn, v in by_venue.items()], key=lambda x: (-x['games'], -x['avg_att'], x['venue']))
+    } for (vn, kind), v in by_venue.items()], key=lambda x: (-x['games'], -x['avg_att'], x['venue']))
 
     # 개인 효율 (15경기+ 정회원 PPG, 10경기+ 필드 승률)
     ppg_vals = {n: round(s['points'] / s['att'], 1)
