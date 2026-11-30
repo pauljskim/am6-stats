@@ -506,7 +506,7 @@ def season_recap(rows, config, stats, games, members):
         'avg_goals': round(q_goals[q] / q_cnt[q], 2) if q_cnt[q] else 0,
     } for q in (1, 2, 3, 4) if q_cnt[q]]
 
-    by_venue = collections.defaultdict(lambda: {'games': 0, 'att': 0, 'goals': 0})
+    by_venue = collections.defaultdict(lambda: {'games': 0, 'att': 0, 'goals': 0, 'types': collections.Counter()})
     for g in games:
         if not g['venue']:
             continue
@@ -515,10 +515,12 @@ def season_recap(rows, config, stats, games, members):
         bv['games'] += 1
         bv['att'] += len(g['attendees'])
         bv['goals'] += g['total_goals']
+        bv['types']['9:9' if g['type'] == '8:8' else g['type']] += 1
     venues = sorted([{
         'venue': vn,
         'kind': kind,
         'games': v['games'],
+        'types': [t for t, _ in v['types'].most_common()],
         'avg_att': round(v['att'] / v['games'], 1),
         'avg_goals': round(v['goals'] / v['games'], 1),
     } for (vn, kind), v in by_venue.items()], key=lambda x: (-x['games'], -x['avg_att'], x['venue']))
@@ -540,14 +542,25 @@ def season_recap(rows, config, stats, games, members):
     referees = [[rk, n, v, stats[n]['ref'], stats[n]['aref']]
                 for rk, n, v in ranked(ref_vals)]
 
-    # GK 포지션 (출전 쿼터 · GK 무실점)
+    # GK 포지션 (출전 쿼터 · GK 무실점 · 총 실점 / 실점집계 쿼터)
+    gmap = {g['id']: g for g in games}
     gk_q = collections.Counter()
     gk_cs = collections.Counter()
+    gk_ga = collections.Counter()
+    gk_ga_q = collections.Counter()
     for r in rows:
         if r['mt'] != FUTSAL and r['pos'] == 'GK':
             gk_q[r['player']] += 1
             gk_cs[r['player']] += r['cs']
-    gk = [[rk, n, v, gk_cs[n]] for rk, n, v in ranked(gk_q)]
+            g = gmap.get(r['gid'])
+            if g and g.get('teams'):
+                opp = [t for t in g['teams'] if t['name'] != r['team']]
+                if opp and opp[0].get('quarters') and r['q'] - 1 < len(opp[0]['quarters']):
+                    val = opp[0]['quarters'][r['q'] - 1]
+                    if val is not None:
+                        gk_ga[r['player']] += val
+                        gk_ga_q[r['player']] += 1
+    gk = [[rk, n, v, gk_cs[n], gk_ga[n], gk_ga_q[n]] for rk, n, v in ranked(gk_q)]
 
     # 시즌 통틀어 최장 연속 출석
     order = sorted(games, key=lambda g: (g['date'], g['round']))
@@ -566,7 +579,6 @@ def season_recap(rows, config, stats, games, members):
     max_streak = [[rk, n, v] for rk, n, v in ranked(max_st)]
 
     # 원게임 하이 (단일 경기 최고)
-    gmap = {g['id']: g for g in games}
     by_pg = collections.defaultdict(lambda: [0, 0])
     for r in rows:
         k = (r['player'], r['gid'])
