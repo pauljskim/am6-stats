@@ -542,25 +542,22 @@ def season_recap(rows, config, stats, games, members):
     referees = [[rk, n, v, stats[n]['ref'], stats[n]['aref']]
                 for rk, n, v in ranked(ref_vals)]
 
-    # GK 포지션 (출전 쿼터 · GK 무실점 · 총 실점 / 실점집계 쿼터)
+    # GK 포지션 (상대 쿼터 실점이 기록된 쿼터만 집계)
     gmap = {g['id']: g for g in games}
     gk_q = collections.Counter()
     gk_cs = collections.Counter()
     gk_ga = collections.Counter()
-    gk_ga_q = collections.Counter()
     for r in rows:
         if r['mt'] != FUTSAL and r['pos'] == 'GK':
+            g = gmap.get(r['gid'])
+            opp = [t for t in g['teams'] if t['name'] != r['team']] if g and g.get('teams') else []
+            val = opp[0]['quarters'][r['q'] - 1] if (opp and opp[0].get('quarters') and r['q'] - 1 < len(opp[0]['quarters'])) else None
+            if val is None:
+                continue
             gk_q[r['player']] += 1
             gk_cs[r['player']] += r['cs']
-            g = gmap.get(r['gid'])
-            if g and g.get('teams'):
-                opp = [t for t in g['teams'] if t['name'] != r['team']]
-                if opp and opp[0].get('quarters') and r['q'] - 1 < len(opp[0]['quarters']):
-                    val = opp[0]['quarters'][r['q'] - 1]
-                    if val is not None:
-                        gk_ga[r['player']] += val
-                        gk_ga_q[r['player']] += 1
-    gk = [[rk, n, v, gk_cs[n], gk_ga[n], gk_ga_q[n]] for rk, n, v in ranked(gk_q)]
+            gk_ga[r['player']] += val
+    gk = [[rk, n, v, gk_cs[n], gk_ga[n]] for rk, n, v in ranked(gk_q)]
 
     # 시즌 통틀어 최장 연속 출석
     order = sorted(games, key=lambda g: (g['date'], g['round']))
