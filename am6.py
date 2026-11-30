@@ -150,6 +150,41 @@ def ranked(values, keep_zero=False):
     return out
 
 
+def player_positions(rows, games):
+    """필드 경기 포지션(FW/MF/DF/GK)별 출전 쿼터 · 팀 득실점률 · 쿼터 승률 집계"""
+    gmap = {g['id']: g for g in games}
+    pos_map = collections.defaultdict(lambda: collections.defaultdict(
+        lambda: {'q': 0, 'vq': 0, 'gf': 0, 'ga': 0, 'w': 0, 'd': 0, 'l': 0, 'g': 0, 'a': 0, 'cs': 0}
+    ))
+    for r in rows:
+        pos = r['pos']
+        if r['mt'] == FUTSAL or pos not in ('FW', 'MF', 'DF', 'GK') or r['q'] not in (1, 2, 3, 4):
+            continue
+        st = pos_map[r['player']][pos]
+        st['q'] += 1
+        st['g'] += r['goal']
+        st['a'] += r['assist']
+        st['cs'] += r['cs']
+        g = gmap.get(r['gid'])
+        if g and g.get('teams'):
+            my = [t for t in g['teams'] if t['name'] == r['team']]
+            opp = [t for t in g['teams'] if t['name'] != r['team']]
+            qi = r['q'] - 1
+            if my and opp and my[0].get('quarters') and opp[0].get('quarters') and qi < len(my[0]['quarters']) and qi < len(opp[0]['quarters']):
+                gf, ga = my[0]['quarters'][qi], opp[0]['quarters'][qi]
+                if gf is not None and ga is not None:
+                    st['vq'] += 1
+                    st['gf'] += gf
+                    st['ga'] += ga
+                    if gf > ga:
+                        st['w'] += 1
+                    elif gf == ga:
+                        st['d'] += 1
+                    else:
+                        st['l'] += 1
+    return {name: {k: dict(v) for k, v in pdict.items()} for name, pdict in pos_map.items()}
+
+
 def player_stats(rows, config):
     """구글 시트 Summary_sheet 수식과 동일한 방식으로 선수별 누적 기록 계산"""
     w = config['weights']
@@ -631,6 +666,7 @@ def season_payload(season, config, rows):
     power_rank = {n: rk for rk, n, _ in cur_boards['power']}
     prev_power = {n: rk for rk, n, _ in prev_boards.get('power', [])}
     logs = player_logs(rows, games)
+    pos_by_player = player_positions(rows, games)
     players = []
     for name, s in stats.items():
         m = members.get(name)
@@ -638,7 +674,8 @@ def season_payload(season, config, rows):
                             no=str(m.get('number', '')) if m else '',
                             status=m.get('status', '') if m else '게스트',
                             rank=power_rank.get(name), prev_rank=prev_power.get(name),
-                            log=logs.get(name, [])))
+                            log=logs.get(name, []),
+                            pos=pos_by_player.get(name, {})))
     for name, m in members.items():   # 기록 없는 회원도 명단에 포함
         if name not in stats:
             players.append({'name': name, 'member': True, 'no': str(m.get('number', '')),
