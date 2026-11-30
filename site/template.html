@@ -878,7 +878,6 @@ const NAV = /*__NAV__*/null;
     ];
     const posActive = posMeta.filter(([k]) => posData[k] && posData[k].q);
     const posTotalQ = posActive.reduce((a, [k]) => a + posData[k].q, 0);
-    const posPartial = posActive.some(([k]) => posData[k].vq < posData[k].q);
     const logs = (p.log || []).slice().reverse();
     return `<article class="profile">
       <div class="pf-head">
@@ -906,16 +905,16 @@ const NAV = /*__NAV__*/null;
         <div class="stack-legend">${parts.filter(x => x[1] > 0).map(x => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:${x[2]}"></i>${x[0]}<b>${x[1]}</b></span>`).join('')}</div></div>` : ''}
       ${SYI[p.name] !== undefined ? (() => { const st = partnersOf(p.name).filter(x => !x.p[3]).sort((a, b) => bestSort(a.p, b.p)).slice(0, 3); return st.length ? `<div class="pf-sec"><div class="head-row"><h4>잘 맞는 동료</h4><button class="pname hint" data-goto-syn="${esc(p.name)}">시너지 자세히 보기 →</button></div>
         <div>${st.map(x => `<div class="prow" style="padding-inline:0">${'<span style="min-width:0">' + pbtn(x.other) + '</span>'}${pips(x.p[2])}<span class="pmeta">${pairMeta(x.p)}</span></div>`).join('')}</div></div>` : ''; })() : ''}
-      ${posActive.length ? `<div class="pf-sec"><div class="head-row"><h4>포지션별 활약 · ${posTotalQ}Q</h4>${posPartial ? '<span class="hint">득실·승률은 점수 기록된 쿼터 기준</span>' : ''}</div>
-        <div class="stack" style="margin-bottom:8px">${posActive.map(([k, lbl, col]) => `<span style="width:${posData[k].q / posTotalQ * 100}%;background:${col}" title="${k}(${lbl}) ${posData[k].q}Q"></span>`).join('')}</div>
+      ${posActive.length ? `<div class="pf-sec"><div class="head-row"><h4>포지션별 활약 · ${posTotalQ}Q</h4><span class="hint">쿼터 점수 기록된 경기 기준</span></div>
+        <div class="stack" style="margin-bottom:8px">${posActive.map(([k, lbl, col]) => `<span style="width:${posData[k].q / posTotalQ * 100}%;background:${col}" title="${k} ${posData[k].q}Q"></span>`).join('')}</div>
         <div class="stack-legend" style="margin-bottom:12px">${posActive.map(([k, lbl, col]) => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:${col}"></i>${k} <b>${posData[k].q}Q</b> <span class="hint">(${Math.round(posData[k].q / posTotalQ * 100)}%)</span></span>`).join('')}</div>
         <div class="tbl-wrap"><table>
           <thead><tr><th class="l">포지션</th><th>쿼터</th><th>팀 득점률</th><th>팀 실점률</th><th>승률 (승-무-패)</th><th>개인</th></tr></thead>
           <tbody>${posActive.map(([k, lbl, col]) => {
             const v = posData[k];
-            const gf = v.vq ? (v.gf / v.vq).toFixed(2) + '/Q' : '<span class="zero">–</span>';
-            const ga = v.vq ? (v.ga / v.vq).toFixed(2) + '/Q' : '<span class="zero">–</span>';
-            const wr = v.vq ? `<b>${Math.round(v.w / v.vq * 100)}%</b> <span class="hint">(${v.w}-${v.d}-${v.l})</span>` : '<span class="zero">–</span>';
+            const gf = (v.gf / v.q).toFixed(2) + '/Q';
+            const ga = (v.ga / v.q).toFixed(2) + '/Q';
+            const wr = `<b>${Math.round(v.w / v.q * 100)}%</b> <span class="hint">(${v.w}-${v.d}-${v.l})</span>`;
             const ind = k === 'GK' ? (v.cs ? `${v.cs}무실점` : '<span class="zero">–</span>') : (v.g || v.a ? `${v.g}G ${v.a}A` : '<span class="zero">–</span>');
             return `<tr><td class="l"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:0;background:${col}"></i><b>${k}</b></td>
               <td class="num">${v.q}Q</td><td class="num">${gf}</td><td class="num">${ga}</td><td class="num">${wr}</td><td class="num">${ind}</td></tr>`;

@@ -151,37 +151,39 @@ def ranked(values, keep_zero=False):
 
 
 def player_positions(rows, games):
-    """필드 경기 포지션(FW/MF/DF/GK)별 출전 쿼터 · 팀 득실점률 · 쿼터 승률 집계"""
+    """필드 경기 포지션(FW/MF/DF/GK)별 출전 쿼터 · 팀 득실점률 · 쿼터 승률 집계 (양 팀 쿼터 점수 기록분만)"""
     gmap = {g['id']: g for g in games}
     pos_map = collections.defaultdict(lambda: collections.defaultdict(
-        lambda: {'q': 0, 'vq': 0, 'gf': 0, 'ga': 0, 'w': 0, 'd': 0, 'l': 0, 'g': 0, 'a': 0, 'cs': 0}
+        lambda: {'q': 0, 'gf': 0, 'ga': 0, 'w': 0, 'd': 0, 'l': 0, 'g': 0, 'a': 0, 'cs': 0}
     ))
     for r in rows:
         pos = r['pos']
         if r['mt'] == FUTSAL or pos not in ('FW', 'MF', 'DF', 'GK') or r['q'] not in (1, 2, 3, 4):
+            continue
+        g = gmap.get(r['gid'])
+        if not (g and g.get('teams')):
+            continue
+        my = [t for t in g['teams'] if t['name'] == r['team']]
+        opp = [t for t in g['teams'] if t['name'] != r['team']]
+        qi = r['q'] - 1
+        if not (my and opp and my[0].get('quarters') and opp[0].get('quarters') and qi < len(my[0]['quarters']) and qi < len(opp[0]['quarters'])):
+            continue
+        gf, ga = my[0]['quarters'][qi], opp[0]['quarters'][qi]
+        if gf is None or ga is None:
             continue
         st = pos_map[r['player']][pos]
         st['q'] += 1
         st['g'] += r['goal']
         st['a'] += r['assist']
         st['cs'] += r['cs']
-        g = gmap.get(r['gid'])
-        if g and g.get('teams'):
-            my = [t for t in g['teams'] if t['name'] == r['team']]
-            opp = [t for t in g['teams'] if t['name'] != r['team']]
-            qi = r['q'] - 1
-            if my and opp and my[0].get('quarters') and opp[0].get('quarters') and qi < len(my[0]['quarters']) and qi < len(opp[0]['quarters']):
-                gf, ga = my[0]['quarters'][qi], opp[0]['quarters'][qi]
-                if gf is not None and ga is not None:
-                    st['vq'] += 1
-                    st['gf'] += gf
-                    st['ga'] += ga
-                    if gf > ga:
-                        st['w'] += 1
-                    elif gf == ga:
-                        st['d'] += 1
-                    else:
-                        st['l'] += 1
+        st['gf'] += gf
+        st['ga'] += ga
+        if gf > ga:
+            st['w'] += 1
+        elif gf == ga:
+            st['d'] += 1
+        else:
+            st['l'] += 1
     return {name: {k: dict(v) for k, v in pdict.items()} for name, pdict in pos_map.items()}
 
 
