@@ -445,6 +445,152 @@ def attendance_panels(rows, config, stats, power_board):
     return out
 
 
+def season_recap(rows, config, stats, games, members):
+    """시즌 결산 통계 (팀 전체 + 개인 어워즈/효율/레코드)"""
+    regular = set(n for n, m in members.items() if m.get('status', '정회원') == '정회원')
+    futsal_games = [g for g in games if g['type'] == FUTSAL]
+    field_games = [g for g in games if g['type'] != FUTSAL]
+    tot_att = sum(len(g['attendees']) for g in games)
+    f_att = sum(len(g['attendees']) for g in futsal_games)
+    fld_att = sum(len(g['attendees']) for g in field_games)
+
+    scale = {
+        'games': len(games),
+        'futsal': len(futsal_games),
+        'field': len(field_games),
+        'field_8': sum(1 for g in field_games if g['type'] == '8:8'),
+        'field_9': sum(1 for g in field_games if g['type'] == '9:9'),
+        'field_11': sum(1 for g in field_games if g['type'] == '11:11'),
+        'total_att': tot_att,
+        'avg_att': round(tot_att / len(games), 1) if games else 0,
+        'futsal_avg_att': round(f_att / len(futsal_games), 1) if futsal_games else 0,
+        'field_avg_att': round(fld_att / len(field_games), 1) if field_games else 0,
+        'total_goals': sum(g['total_goals'] for g in games),
+        'futsal_goals': sum(g['total_goals'] for g in futsal_games),
+        'field_goals': sum(g['total_goals'] for g in field_games),
+        'total_assists': sum(sum(c for _, c in g.get('assists', [])) for g in games),
+    }
+
+    by_month = collections.OrderedDict()
+    for g in games:
+        m = g['date'][:7]
+        bm = by_month.setdefault(m, {'month': m, 'games': 0, 'att': 0, 'goals': 0})
+        bm['games'] += 1
+        bm['att'] += len(g['attendees'])
+        bm['goals'] += g['total_goals']
+    monthly = [{
+        'month': m,
+        'label': '%s.%s' % (m[2:4], m[5:7]),
+        'games': v['games'],
+        'avg_att': round(v['att'] / v['games'], 1) if v['games'] else 0,
+        'goals': v['goals'],
+    } for m, v in by_month.items()]
+
+    q_goals = collections.Counter()
+    q_cnt = collections.Counter()
+    for r in rows:
+        if r['mt'] != FUTSAL and r['q'] in (1, 2, 3, 4):
+            q_goals[r['q']] += r['goal']
+    for g in field_games:
+        for q in g.get('quarters', []):
+            if q in (1, 2, 3, 4):
+                q_cnt[q] += 1
+    quarters = [{
+        'q': q,
+        'goals': q_goals[q],
+        'games': q_cnt[q],
+        'avg_goals': round(q_goals[q] / q_cnt[q], 2) if q_cnt[q] else 0,
+    } for q in (1, 2, 3, 4) if q_cnt[q]]
+
+    by_venue = collections.defaultdict(lambda: {'games': 0, 'att': 0, 'goals': 0})
+    for g in games:
+        if not g['venue']:
+            continue
+        bv = by_venue[g['venue']]
+        bv['games'] += 1
+        bv['att'] += len(g['attendees'])
+        bv['goals'] += g['total_goals']
+    venues = sorted([{
+        'venue': vn,
+        'games': v['games'],
+        'avg_att': round(v['att'] / v['games'], 1),
+        'avg_goals': round(v['goals'] / v['games'], 1),
+    } for vn, v in by_venue.items()], key=lambda x: (-x['games'], -x['avg_att'], x['venue']))
+
+    # 개인 효율 (15경기+ 정회원 PPG, 10경기+ 필드 승률)
+    ppg_vals = {n: round(s['points'] / s['att'], 1)
+                for n, s in stats.items() if n in regular and s['att'] >= 15}
+    ppg = [[rk, n, v, stats[n]['points'], stats[n]['att']]
+           for rk, n, v in ranked(ppg_vals)]
+
+    wr_vals = {n: round(s['field_wins'] / s['field_games'] * 100, 1)
+               for n, s in stats.items() if n in members and s['field_games'] >= 10}
+    win_rate = [[rk, n, v, stats[n]['field_wins'], stats[n]['field_games']]
+                for rk, n, v in ranked(wr_vals)]
+
+    # 심판 봉사 (주심+부심 쿼터)
+    ref_vals = {n: s['ref'] + s['aref']
+                for n, s in stats.items() if s['ref'] + s['aref'] > 0}
+    referees = [[rk, n, v, stats[n]['ref'], stats[n]['aref']]
+                for rk, n, v in ranked(ref_vals)]
+
+    # GK 포지션 (출전 쿼터 · GK 무실점)
+    gk_q = collections.Counter()
+    gk_cs = collections.Counter()
+    for r in rows:
+        if r['mt'] != FUTSAL and r['pos'] == 'GK':
+            gk_q[r['player']] += 1
+            gk_cs[r['player']] += r['cs']
+    gk = [[rk, n, v, gk_cs[n]] for rk, n, v in ranked(gk_q)]
+
+    # 시즌 통틀어 최장 연속 출석
+    order = sorted(games, key=lambda g: (g['date'], g['round']))
+    max_st = {}
+    for n in members:
+        cur = best = 0
+        for g in order:
+            if n in g['attendees']:
+                cur += 1
+                if cur > best:
+                    best = cur
+            else:
+                cur = 0
+        if best >= 2:
+            max_st[n] = best
+    max_streak = [[rk, n, v] for rk, n, v in ranked(max_st)]
+
+    # 원게임 하이 (단일 경기 최고)
+    gmap = {g['id']: g for g in games}
+    by_pg = collections.defaultdict(lambda: [0, 0])
+    for r in rows:
+        k = (r['player'], r['gid'])
+        by_pg[k][0] += r['goal']
+        by_pg[k][1] += r['assist']
+    futsal_high = sorted(
+        [[v[0], k[0], gmap[k[1]]['round'], gmap[k[1]]['date']]
+         for k, v in by_pg.items() if k[1] in gmap and gmap[k[1]]['type'] == FUTSAL and v[0] > 0],
+        key=lambda x: (-x[0], -x[2], x[1])
+    )[:5]
+    field_high = sorted(
+        [[v[0] + v[1], v[0], v[1], k[0], gmap[k[1]]['round'], gmap[k[1]]['date']]
+         for k, v in by_pg.items() if k[1] in gmap and gmap[k[1]]['type'] != FUTSAL and (v[0] + v[1]) > 0],
+        key=lambda x: (-x[0], -x[1], -x[4], x[3])
+    )[:5]
+
+    return {
+        'scale': scale,
+        'monthly': monthly,
+        'quarters': quarters,
+        'venues': venues,
+        'ppg': ppg,
+        'win_rate': win_rate,
+        'referees': referees,
+        'gk': gk,
+        'max_streak': max_streak,
+        'records': {'futsal_high': futsal_high, 'field_high': field_high},
+    }
+
+
 def season_payload(season, config, rows):
     members = collections.OrderedDict((m['name'], m) for m in config.get('members', []))
     stats, total_games = player_stats(rows, config)
@@ -500,6 +646,7 @@ def season_payload(season, config, rows):
         'venues': venues.most_common(),
         'synergy': synergy(rows, regular),
         'panels': attendance_panels(rows, config, stats, cur_boards['power']),
+        'recap': season_recap(rows, config, stats, games, members),
         'built_at': datetime.datetime.now(KST).strftime('%Y-%m-%d %H:%M'),
     }
 

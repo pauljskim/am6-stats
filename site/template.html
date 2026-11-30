@@ -378,6 +378,17 @@ table.mx td.hl { outline: 2px solid var(--ink); outline-offset: -1px; }
 table.mx tr.sel th { color: var(--on-pitch); background: var(--pitch); }
 
 footer { font-size: 12px; color: var(--muted); padding-block: 0 32px; }
+/* ── recap ── */
+.qbars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .qbars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.qcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.qcard.peak { border-color: var(--pitch); background: var(--pitch-soft); }
+.qcard .qh { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--muted); font-weight: 700; }
+.qcard.peak .qh { color: var(--pitch); }
+.qcard .num { font-size: 26px; font-weight: 700; line-height: 1.05; }
+.qbar-track { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.qbar-fill { height: 100%; border-radius: 3px; background: var(--pitch); }
+.mbar { display: inline-block; height: 8px; border-radius: 4px; background: var(--pitch); vertical-align: middle; margin-right: 8px; opacity: .85; }
 @media (prefers-reduced-motion: no-preference) {
   .view { animation: rise .25s ease-out; }
   @keyframes rise { from { transform: translateY(4px); } to { transform: none; } }
@@ -394,6 +405,7 @@ footer { font-size: 12px; color: var(--muted); padding-block: 0 32px; }
     </div>
     <nav class="tabs" role="tablist" aria-label="보기">
       <button class="tab" role="tab" data-tab="summary" id="tab-summary">요약</button>
+      <button class="tab" role="tab" data-tab="recap" id="tab-recap">시즌 결산</button>
       <button class="tab" role="tab" data-tab="ranking" id="tab-ranking">파워랭킹</button>
       <button class="tab" role="tab" data-tab="games" id="tab-games">경기 기록</button>
       <button class="tab" role="tab" data-tab="synergy" id="tab-synergy">시너지</button>
@@ -404,6 +416,7 @@ footer { font-size: 12px; color: var(--muted); padding-block: 0 32px; }
 
 <main class="wrap">
   <section class="view" id="view-summary"></section>
+  <section class="view" id="view-recap" hidden></section>
   <section class="view" id="view-ranking" hidden></section>
   <section class="view" id="view-games" hidden></section>
   <section class="view" id="view-synergy" hidden></section>
@@ -924,10 +937,100 @@ const NAV = /*__NAV__*/null;
     $('#pprofile').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   });
 
+  // ── recap ──
+  function recapBoard(title, unit, rows, valFmt, subFmt) {
+    const LIMIT = 7;
+    return `<div class="lb"><div class="lb-h"><h3>${esc(title)}</h3><span>${esc(unit)}</span></div>
+      ${rows.length ? `<ol>${rows.map((r, i) => `<li class="${r[0] === 1 ? 'first' : ''}"${i >= LIMIT ? ' data-extra' : ''}>
+        <span class="rk">${r[0]}</span>
+        <span style="min-width:0;display:flex;align-items:baseline">${pbtn(r[1])}${subFmt ? `<span class="sub">${subFmt(r)}</span>` : ''}</span>
+        <span></span>
+        <span class="val">${valFmt(r)}</span></li>`).join('')}</ol>` : '<div class="empty" style="margin:0 12px 12px">기록 없음</div>'}
+      ${rows.length > LIMIT ? `<button class="more" data-panel-more>전체 ${rows.length}명 보기</button>` : ''}</div>`;
+  }
+
+  function renderRecap() {
+    const rc = DATA.recap;
+    if (!rc || !rc.scale || !rc.scale.games) {
+      $('#view-recap').innerHTML = '<div class="empty">아직 결산할 경기 기록이 없습니다.</div>';
+      return;
+    }
+    const sc = rc.scale;
+    const maxQ = Math.max(0.01, ...rc.quarters.map(q => q.avg_goals));
+    const maxM = Math.max(1, ...rc.monthly.map(m => m.avg_att));
+    const qHtml = rc.quarters.length ? `<div class="block"><div class="head-row"><h2>필드 쿼터별 득점</h2><span class="hint">경기당 평균 득점 · 총 ${sc.field}경기</span></div>
+      <div class="qbars">${rc.quarters.map(q => {
+        const peak = q.avg_goals === maxQ;
+        return `<div class="qcard${peak ? ' peak' : ''}">
+          <div class="qh"><span>${q.q}쿼터</span><span>${q.goals}골</span></div>
+          <span class="num">${q.avg_goals.toFixed(2)}<small style="font-size:12px;color:var(--muted);font-weight:500;margin-left:3px;font-family:var(--font-body)">골/경기</small></span>
+          <div class="qbar-track"><div class="qbar-fill" style="width:${Math.round(q.avg_goals / maxQ * 100)}%"></div></div>
+        </div>`;
+      }).join('')}</div></div>` : '';
+
+    const mHtml = rc.monthly.length ? `<div class="block"><div class="head-row"><h2>월별 추이</h2><span class="hint">경기 수 · 평균 참석 인원</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th class="l">월</th><th>경기</th><th class="l">평균 참석</th><th>총 득점</th></tr></thead>
+        <tbody>${rc.monthly.map(m => `<tr>
+          <td class="l"><b>${esc(m.label)}</b></td>
+          <td class="num">${m.games}</td>
+          <td class="l num"><span class="mbar" style="width:${Math.round(m.avg_att / maxM * 110)}px"></span>${m.avg_att.toFixed(1)}명</td>
+          <td class="num">${m.goals}</td>
+        </tr>`).join('')}</tbody>
+      </table></div></div>` : '';
+
+    const vHtml = rc.venues.length ? `<div class="block"><div class="head-row"><h2>구장별 기록</h2><span class="hint">${rc.venues.length}개 구장</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th class="l">구장</th><th>경기</th><th>평균 참석</th><th>평균 득점</th></tr></thead>
+        <tbody>${rc.venues.map(v => `<tr>
+          <td class="l"><b>${esc(v.venue)}</b></td>
+          <td class="num">${v.games}</td>
+          <td class="num">${v.avg_att.toFixed(1)}명</td>
+          <td class="num">${v.avg_goals.toFixed(1)}골</td>
+        </tr>`).join('')}</tbody>
+      </table></div></div>` : '';
+
+    const fHigh = (rc.records && rc.records.futsal_high) || [];
+    const fldHigh = (rc.records && rc.records.field_high) || [];
+    const recHtml = (fHigh.length || fldHigh.length) ? `<div class="block"><h2>단일 경기 최고 기록</h2><div class="boards">
+      <div class="lb"><div class="lb-h"><h3>풋살 한 경기 최다골</h3><span>골</span></div>
+        ${fHigh.length ? `<ol>${fHigh.map((r, i) => `<li class="${i === 0 ? 'first' : ''}">
+          <span class="rk">${i + 1}</span>
+          <span style="min-width:0;display:flex;align-items:baseline">${pbtn(r[1])}<span class="sub">R${r[2]} · ${md(r[3])}</span></span>
+          <span></span><span class="val">${r[0]}<small>골</small></span></li>`).join('')}</ol>` : '<div class="empty" style="margin:0 12px 12px">기록 없음</div>'}
+      </div>
+      <div class="lb"><div class="lb-h"><h3>필드 한 경기 최다 공격포인트</h3><span>골+도움</span></div>
+        ${fldHigh.length ? `<ol>${fldHigh.map((r, i) => `<li class="${i === 0 ? 'first' : ''}">
+          <span class="rk">${i + 1}</span>
+          <span style="min-width:0;display:flex;align-items:baseline">${pbtn(r[3])}<span class="sub">${r[1]}G ${r[2]}A · R${r[4]}</span></span>
+          <span></span><span class="val">${r[0]}<small>pt</small></span></li>`).join('')}</ol>` : '<div class="empty" style="margin:0 12px 12px">기록 없음</div>'}
+      </div>
+    </div></div>` : '';
+
+    const boardsHtml = `<div class="block"><h2>개인 결산 · 어워즈</h2><div class="boards">
+      ${recapBoard('경기당 평균 포인트', '정회원 15경기+ · pt/경기', rc.ppg, r => `${r[2].toFixed(1)}`, r => `${r[3]}pt/${r[4]}경기`)}
+      ${recapBoard('필드 승률', '회원 10경기+ · %', rc.win_rate, r => `${r[2].toFixed(1)}<small>%</small>`, r => `${r[3]}승/${r[4]}경기`)}
+      ${recapBoard('심판 봉사', '주심+부심 쿼터', rc.referees, r => `${r[2]}<small>Q</small>`, r => `주${r[3]}·부${r[4]}`)}
+      ${recapBoard('골키퍼(GK) 활약', 'GK 쿼터 · 무실점', rc.gk, r => `${r[2]}<small>Q</small>`, r => `${r[3]}무실점`)}
+      ${recapBoard('시즌 최장 연속 출석', '연속 경기', rc.max_streak, r => `${r[2]}<small>연속</small>`)}
+    </div></div>`;
+
+    $('#view-recap').innerHTML = `
+      <div class="block"><h2>팀 시즌 스케일</h2>
+        <div class="strip">
+          <div><span class="num">${sc.games}</span><small>총 경기 · 필드 ${sc.field} (11:11 ${sc.field_11} · 9:9 ${sc.field_9} · 8:8 ${sc.field_8}) / 풋살 ${sc.futsal}</small></div>
+          <div><span class="num">${sc.total_att}</span><small>연인원 출석 · 평균 ${sc.avg_att}명 (필드 ${sc.field_avg_att} · 풋살 ${sc.futsal_avg_att})</small></div>
+          <div><span class="num">${sc.total_goals}</span><small>총 득점 · 풋살 ${sc.futsal_goals} / 필드 ${sc.field_goals}</small></div>
+          <div><span class="num">${sc.total_assists}</span><small>필드 총 도움</small></div>
+        </div>
+      </div>
+      ${qHtml}${mHtml}${vHtml}${boardsHtml}${recHtml}`;
+  }
+
   // ── tabs ──
-  const TABS = ['summary', 'ranking', 'games', 'synergy', 'players'];
+  const TABS = ['summary', 'recap', 'ranking', 'games', 'synergy', 'players'];
   const rendered = {};
-  const R = { summary: renderSummary, ranking: renderRanking, games: renderGames, synergy: renderSynergy, players: () => renderPlayers(false) };
+  const R = { summary: renderSummary, recap: renderRecap, ranking: renderRanking, games: renderGames, synergy: renderSynergy, players: () => renderPlayers(false) };
   function show(tab, push) {
     if (!TABS.includes(tab)) tab = 'summary';
     TABS.forEach(t => {
