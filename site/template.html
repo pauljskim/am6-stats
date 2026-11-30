@@ -389,6 +389,9 @@ footer { font-size: 12px; color: var(--muted); padding-block: 0 32px; }
 .qbar-track { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
 .qbar-fill { height: 100%; border-radius: 3px; background: var(--pitch); }
 .mbar { display: inline-block; height: 8px; border-radius: 4px; background: var(--pitch); vertical-align: middle; margin-right: 8px; opacity: .85; }
+.lb .tbl-wrap table th, .lb .tbl-wrap table td { padding: 7px 6px; font-size: 12.5px; }
+.lb .tbl-wrap table th:first-child, .lb .tbl-wrap table td:first-child { padding-left: 12px; }
+.lb .tbl-wrap table th:last-child, .lb .tbl-wrap table td:last-child { padding-right: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .view { animation: rise .25s ease-out; }
   @keyframes rise { from { transform: translateY(4px); } to { transform: none; } }
@@ -1020,7 +1023,7 @@ const NAV = /*__NAV__*/null;
       ${recapBoard('경기당 평균 포인트', '정회원 15경기+ · pt/경기', rc.ppg, r => `${r[2].toFixed(1)}`, r => `${r[3]}pt/${r[4]}경기`)}
       ${recapBoard('필드 승률', '회원 10경기+ · %', rc.win_rate, r => `${r[2].toFixed(1)}<small>%</small>`, r => `${r[3]}승/${r[4]}경기`)}
       ${recapBoard('심판 봉사', '주심+부심 쿼터', rc.referees, r => `${r[2]}<small>Q</small>`, r => `주${r[3]}·부${r[4]}`)}
-      ${recapBoard('골키퍼(GK) 활약', 'GK 쿼터 · 무실점 / 실점률', rc.gk, r => `${r[2]}<small>Q</small>`, r => `${r[3]}무실점 · ${r[5] ? `${r[4]}실점(${(r[4] / r[5]).toFixed(2)}/Q)` : '실점 미집계'}`)}
+      ${recapBoard('골키퍼(GK) 활약', 'GK 쿼터 · 무실점 / 실점률', rc.gk, r => `${r[2]}<small>Q</small>`, r => `${r[3]}무실점 · ${r[5] ? `${r[4]}실점(${(r[4] / r[5]).toFixed(2)}/Q${r[5] < r[2] ? `·${r[5]}Q` : ''})` : '실점 미집계'}`)}
       ${recapBoard('시즌 최장 연속 출석', '연속 경기', rc.max_streak, r => `${r[2]}<small>연속</small>`)}
     </div></div>`;
 
