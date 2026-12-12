@@ -279,10 +279,20 @@ BOARDS = [
 ]
 
 
-def boards(stats, members):
+def boards(stats, members, guest_status=None):
+    """부문별 순위. power는 회원만, 나머지는 회원 + 챌린지(일반 게스트 제외)."""
+    guest_status = guest_status or {}
+
+    def eligible(name, member_only):
+        if name in members:
+            return True
+        if member_only:
+            return False
+        return guest_status.get(name, '게스트') != '게스트'
+
     res = {}
     for key, _, _, fn, member_only in BOARDS:
-        vals = {n: fn(s) for n, s in stats.items() if not member_only or n in members}
+        vals = {n: fn(s) for n, s in stats.items() if eligible(n, member_only)}
         res[key] = ranked(vals, keep_zero=member_only)
     return res
 
@@ -645,16 +655,18 @@ def season_recap(rows, config, stats, games, members):
 
 def season_payload(season, config, rows):
     members = collections.OrderedDict((m['name'], m) for m in config.get('members', []))
+    # 비회원 표시 문구 (config.yaml의 guest_status로 '챌린지' 등 지정, 기본 '게스트')
+    guest_status = config.get('guest_status') or {}
     stats, total_games = player_stats(rows, config)
     games = game_summaries(rows)
-    cur_boards = boards(stats, members)
+    cur_boards = boards(stats, members, guest_status)
 
     latest = max(r['date'] for r in rows) if rows else None
     prev_rows = [r for r in rows if r['date'] != latest]
     prev_boards = {}
     if prev_rows:
         prev_stats, _ = player_stats(prev_rows, config)
-        prev_boards = boards(prev_stats, members)
+        prev_boards = boards(prev_stats, members, guest_status)
 
     out_boards = []
     for key, title, unit, _, member_only in BOARDS:
@@ -667,8 +679,6 @@ def season_payload(season, config, rows):
 
     power_rank = {n: rk for rk, n, _ in cur_boards['power']}
     prev_power = {n: rk for rk, n, _ in prev_boards.get('power', [])}
-    # 비회원 표시 문구 (config.yaml의 guest_status로 '챌린지' 등 지정, 기본 '게스트')
-    guest_status = config.get('guest_status') or {}
     logs = player_logs(rows, games)
     pos_by_player = player_positions(rows, games)
     players = []

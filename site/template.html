@@ -560,7 +560,7 @@ const NAV = /*__NAV__*/null;
     const field = DATA.games.filter(g => !isFutsal(g.type)).length;
     const goals = DATA.games.reduce((a, g) => a + g.total_goals, 0);
     const avgAtt = DATA.games.length ? DATA.games.reduce((a, g) => a + g.attendees.length, 0) / DATA.games.length : 0;
-    const played = DATA.players.filter(p => p.att > 0).length;
+    const played = DATA.players.filter(p => p.att > 0 && (p.member || p.status === '챌린지')).length;
     $('#view-summary').innerHTML = `
       <div class="block"><div class="head-row"><h2>최근 경기</h2>${DATA.latest ? `<span class="hint">순위 옆 ▲▼는 이 경기 직전 대비 변동</span>` : ''}</div>${latestHtml(latestGame)}</div>
       ${panelsHtml()}
@@ -568,7 +568,7 @@ const NAV = /*__NAV__*/null;
         <div><span class="num">${DATA.total_games}</span><small>경기 · 필드 ${field} / 풋살 ${DATA.total_games - field}</small></div>
         <div><span class="num">${goals}</span><small>총 득점</small></div>
         <div><span class="num">${avgAtt.toFixed(1)}</span><small>경기당 평균 참석</small></div>
-        <div><span class="num">${played}</span><small>뛴 선수 (게스트 포함)</small></div>
+        <div><span class="num">${played}</span><small>뛴 선수 (게스트 제외)</small></div>
       </div>
       <div class="block"><h2>부문별 순위</h2><div class="boards">${DATA.boards.map(b => boardHtml(b, false)).join('')}</div></div>`;
   }
