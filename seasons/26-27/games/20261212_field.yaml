@@ -4,7 +4,7 @@ game_id: "26-27 Round 1"
 date: "2026-12-12"
 match_type: "9:9"         # 8:8, 9:9, 11:11
 venue: "송린중학교"
-win_team: "진우"          # 진우팀 8 : 6 노준팀 승
+win_team: "진우"          # 진우팀 8 : 7 노준팀 승
 
 # 게스트: 강영석, 윤민호(챌린지 중), 재성 / 3Q 민동일 부상
 
@@ -58,6 +58,9 @@ quarters:
       - name: 민동일
         team: 진우
         role: assistant
+      - name: 오권호
+        team: 노준
+        role: main
 
   3:
     노준:
@@ -104,6 +107,7 @@ quarters:
       전진우: 1
       박찬웅: 1
       박서룡: 1
+      오권호: 1
     assists:
       안상현: 1
       최세웅: 1
