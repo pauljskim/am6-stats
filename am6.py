@@ -667,6 +667,8 @@ def season_payload(season, config, rows):
 
     power_rank = {n: rk for rk, n, _ in cur_boards['power']}
     prev_power = {n: rk for rk, n, _ in prev_boards.get('power', [])}
+    # 비회원 표시 문구 (config.yaml의 guest_status로 '챌린지' 등 지정, 기본 '게스트')
+    guest_status = config.get('guest_status') or {}
     logs = player_logs(rows, games)
     pos_by_player = player_positions(rows, games)
     players = []
@@ -674,7 +676,7 @@ def season_payload(season, config, rows):
         m = members.get(name)
         players.append(dict(s, name=name, member=bool(m),
                             no=str(m.get('number', '')) if m else '',
-                            status=m.get('status', '') if m else '게스트',
+                            status=m.get('status', '') if m else guest_status.get(name, '게스트'),
                             rank=power_rank.get(name), prev_rank=prev_power.get(name),
                             log=logs.get(name, []),
                             pos=pos_by_player.get(name, {})))
@@ -692,6 +694,7 @@ def season_payload(season, config, rows):
         'period': config.get('period', ''),
         'team': config.get('team_name', 'AM6'),
         'weights': config['weights'],
+        'features': config.get('features') or {},
         'total_games': total_games,
         'latest': latest,
         'boards': out_boards,
@@ -778,9 +781,12 @@ def cmd_season(args):
         cfg = load_yaml(os.path.join(SEASONS_DIR, prev[-1], 'config.yaml'))
     cfg['season'] = args.name
     cfg['period'] = args.period or ''
-    # 출석 패널은 기록이 쌓인 뒤 켜도록 새 시즌에서는 끈 채로 시작
-    cfg['features'] = {k: False for k in (cfg.get('features') or
-                                          {'absence': 0, 'streak': 0, 'rank_preview': 0})}
+    # 출석 패널·시즌 결산은 기록이 쌓인 뒤 켜도록 새 시즌에서는 끈 채로 시작
+    feat_keys = list((cfg.get('features') or
+                      {'absence': 0, 'streak': 0, 'rank_preview': 0, 'recap': 0}))
+    if 'recap' not in feat_keys:
+        feat_keys.append('recap')
+    cfg['features'] = {k: False for k in feat_keys}
     # 수동 보정은 그 시즌 기록에만 해당하므로 새 시즌에는 가져오지 않음
     cfg['adjustments'] = []
     with open(os.path.join(sdir, 'config.yaml'), 'w', encoding='utf-8') as f:

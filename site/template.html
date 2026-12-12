@@ -448,7 +448,7 @@ const NAV = /*__NAV__*/null;
   const P = Object.fromEntries(DATA.players.map(p => [p.name, p]));
   const G = Object.fromEntries(DATA.games.map(g => [g.id, g]));
   const members = DATA.players.filter(p => p.member);
-  const guestTag = n => P[n] && !P[n].member ? '<span class="guest">게스트</span>' : '';
+  const guestTag = n => P[n] && !P[n].member ? `<span class="guest">${esc(P[n].status || '게스트')}</span>` : '';
   const pbtn = n => `<button class="pname" data-player="${esc(n)}">${esc(n)}</button>${guestTag(n)}`;
 
   function deltaHtml(d) {
@@ -881,7 +881,7 @@ const NAV = /*__NAV__*/null;
     const logs = (p.log || []).slice().reverse();
     return `<article class="profile">
       <div class="pf-head">
-        <div class="kit ${p.member ? '' : 'guestkit'}">${p.member ? esc(p.no || '–') : '게스트'}</div>
+        <div class="kit ${p.member ? '' : 'guestkit'}">${p.member ? esc(p.no || '–') : esc(p.status || '게스트')}</div>
         <div class="pf-name"><b>${esc(p.name)}</b><span>${esc(p.status || '')}${p.member ? ' · 등번호 ' + esc(p.no || '미정') : ''}</span>${lastSeasonHtml(p)}</div>
         ${p.member ? `<div class="pf-rank"><span class="num">${p.rank ?? '–'}<small style="font-size:14px"> 위</small></span><small>파워랭킹 · ${p.points || 0}pt ${deltaHtml(p.prev_rank == null ? null : p.prev_rank - p.rank)}</small></div>` : ''}
       </div>
@@ -936,7 +936,7 @@ const NAV = /*__NAV__*/null;
     const hits = pool.filter(p => matches(p.name, query));
     if (query && hits.length === 1) selected = hits[0].name;
     const regular = p => p.member && (p.status || '정회원') === '정회원';
-    const tag = p => regular(p) ? (p.rank ? p.rank + '위' : '') : (p.member ? esc(p.status) : '');
+    const tag = p => regular(p) ? (p.rank ? p.rank + '위' : '') : (p.member || p.status !== '게스트' ? esc(p.status || '') : '');
     const chip = p => `<button class="pchip ${p.att ? '' : 'dim'}" data-pick="${esc(p.name)}" aria-pressed="${p.name === selected}">${esc(p.name)}<span class="num">${tag(p)}</span></button>`;
     const regs = hits.filter(regular);
     const others = hits.filter(p => !regular(p));
@@ -1064,7 +1064,14 @@ const NAV = /*__NAV__*/null;
   }
 
   // ── tabs ──
-  const TABS = ['summary', 'recap', 'ranking', 'games', 'synergy', 'players'];
+  // 시즌 config.yaml의 features.recap: false면 '시즌 결산' 탭을 숨긴다 (기록이 쌓인 뒤 설정으로 켠다)
+  const showRecap = !DATA.features || DATA.features.recap !== false;
+  if (!showRecap) {
+    const rb = $('#tab-recap');
+    rb.hidden = true;
+    rb.setAttribute('aria-hidden', 'true');
+  }
+  const TABS = ['summary', 'recap', 'ranking', 'games', 'synergy', 'players'].filter(t => showRecap || t !== 'recap');
   const rendered = {};
   const R = { summary: renderSummary, recap: renderRecap, ranking: renderRanking, games: renderGames, synergy: renderSynergy, players: () => renderPlayers(false) };
   function show(tab, push) {
