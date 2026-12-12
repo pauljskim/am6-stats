@@ -10,7 +10,7 @@ weights:
   '11:11': {win: 10, goal: 10, assist: 5, clean_sheet: 3}
   referee: 2
   assistant_referee: 1
-features: {absence: false, streak: false, rank_preview: false, recap: false}
+features: {absence: false, streak: false, rank_preview: false, recap: false, exclude_guests_in_summary: true}
 adjustments: []
 
 # 비회원 표시 문구: members에 없는 이름의 태그 (기본 '게스트'). 시즌 중 챌린지 회원은 여기에 적는다.

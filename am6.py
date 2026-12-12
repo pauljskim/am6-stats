@@ -279,8 +279,10 @@ BOARDS = [
 ]
 
 
-def boards(stats, members, guest_status=None):
-    """부문별 순위. power는 회원만, 나머지는 회원 + 챌린지(일반 게스트 제외)."""
+def boards(stats, members, guest_status=None, exclude_guests=False):
+    """부문별 순위. power는 회원만.
+    exclude_guests면 나머지 보드에서 일반 게스트를 빼고 챌린지만 남긴다
+    (features.exclude_guests_in_summary — 25-26은 False라 게스트도 포함)."""
     guest_status = guest_status or {}
 
     def eligible(name, member_only):
@@ -288,7 +290,7 @@ def boards(stats, members, guest_status=None):
             return True
         if member_only:
             return False
-        return guest_status.get(name, '게스트') != '게스트'
+        return not exclude_guests or guest_status.get(name, '게스트') != '게스트'
 
     res = {}
     for key, _, _, fn, member_only in BOARDS:
@@ -657,16 +659,18 @@ def season_payload(season, config, rows):
     members = collections.OrderedDict((m['name'], m) for m in config.get('members', []))
     # 비회원 표시 문구 (config.yaml의 guest_status로 '챌린지' 등 지정, 기본 '게스트')
     guest_status = config.get('guest_status') or {}
+    # 요약에서 일반 게스트를 뺄지 (25-26은 false로 게스트 포함 유지, 26-27부터 true)
+    exclude_guests = bool((config.get('features') or {}).get('exclude_guests_in_summary'))
     stats, total_games = player_stats(rows, config)
     games = game_summaries(rows)
-    cur_boards = boards(stats, members, guest_status)
+    cur_boards = boards(stats, members, guest_status, exclude_guests)
 
     latest = max(r['date'] for r in rows) if rows else None
     prev_rows = [r for r in rows if r['date'] != latest]
     prev_boards = {}
     if prev_rows:
         prev_stats, _ = player_stats(prev_rows, config)
-        prev_boards = boards(prev_stats, members, guest_status)
+        prev_boards = boards(prev_stats, members, guest_status, exclude_guests)
 
     out_boards = []
     for key, title, unit, _, member_only in BOARDS:
@@ -794,9 +798,12 @@ def cmd_season(args):
     # 출석 패널·시즌 결산은 기록이 쌓인 뒤 켜도록 새 시즌에서는 끈 채로 시작
     feat_keys = list((cfg.get('features') or
                       {'absence': 0, 'streak': 0, 'rank_preview': 0, 'recap': 0}))
-    if 'recap' not in feat_keys:
-        feat_keys.append('recap')
+    for k in ('recap', 'exclude_guests_in_summary'):
+        if k not in feat_keys:
+            feat_keys.append(k)
     cfg['features'] = {k: False for k in feat_keys}
+    # 26-27부터는 요약(부문별 순위·뛴 선수)에서 일반 게스트를 뺀다
+    cfg['features']['exclude_guests_in_summary'] = True
     # 수동 보정은 그 시즌 기록에만 해당하므로 새 시즌에는 가져오지 않음
     cfg['adjustments'] = []
     with open(os.path.join(sdir, 'config.yaml'), 'w', encoding='utf-8') as f:
