@@ -15,7 +15,6 @@ adjustments: []
 
 # 비회원 표시 문구: members에 없는 이름의 태그 (기본 '게스트'). 시즌 중 챌린지 회원은 여기에 적는다.
 guest_status:
-  윤민호: 챌린지
   강영석: 챌린지
 members:
 - {name: 김상범, number: '0', status: 정회원}
@@ -50,3 +49,4 @@ members:
 - {name: 한지훈, number: '99', status: 정회원}
 - {name: 안상현, number: '73', status: 정회원}
 - {name: 이창호, number: '70', status: 정회원}
+- {name: 윤민호, number: 미정, status: 정회원}
